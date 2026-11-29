@@ -20,6 +20,14 @@ public static class RunnerApp {
             ["Runner:Paused"] = start.Paused ? "true" : "false",
             ["Runner:DataDir"] = dataDir,
         });
+        if (start.Mock && start.SelfTest) {
+            // The checks of the mock self-test send events while paused, and 120 events at once (A1, A25).
+            // The guards would hold them, so the self-test runs with no guard. The tests check the guards.
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> {
+                ["Modules:Listener:HoldPendingOnStart"] = "false",
+                ["Modules:Listener:RateLimit"] = "0",
+            });
+        }
         var warning = AddSettingsFile(builder.Configuration, Path.Combine(dataDir, "settings.json"));
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         // The terminal shows the runner, not each request of the views.

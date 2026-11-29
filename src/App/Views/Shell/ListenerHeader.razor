@@ -13,6 +13,14 @@
     <IconButton Icon="settings" Label="Settings" On="SettingsOpen" OnClick="OnSettings" Test="settings" />
     <IconButton Icon="x" Label="Hide" OnClick="() => Window.Hide()" Test="hide" />
 </header>
+@if (Presenter.Held) {
+    @* A guard holds the events (ListenerGuard): the user runs or skips them. *@
+    <div class="hold" data-test="hold">
+        <div class="hold-text" data-test="hold-reason">@Presenter.Reason. Nothing runs until you choose.</div>
+        <button data-test="hold-run" @onclick="() => Presenter.RunHeldAsync()">Run them</button>
+        <button data-test="hold-skip" @onclick="() => Presenter.SkipHeldAsync()">Skip them</button>
+    </div>
+}
 
 @code {
     [Parameter] public EventCallback OnSettings { get; set; }

@@ -8,4 +8,7 @@ public sealed record GetListenerStateRequest : IRequest<GetListenerStateResponse
 }
 
 // State: Paused, Connecting, Connected or Error. Mock: the app runs in mock mode.
-public sealed record GetListenerStateResponse(bool On, string State, string? Reason, string Consumer, bool Mock) : IResponse;
+// Held: a guard holds the events (ListenerGuard). Reason then gives why.
+public sealed record GetListenerStateResponse(bool On, string State, string? Reason, string Consumer, bool Mock) : IResponse {
+    public bool Held { get; init; }
+}

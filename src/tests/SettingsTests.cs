@@ -17,7 +17,7 @@ public sealed class SettingsTests {
         var settings = await app.Bus.Send(new GetSettingsRequest());
 
         Assert.That(settings.Groups.Select(g => g.Name), Is.EqualTo(new[] { "At start", "Traffic", "Inbox", "Appearance", "About" }));
-        Assert.That(settings.Groups[0].Rows.Select(r => r.Key), Is.EqualTo(new[] { "listenerOnStart", "openOnStart", "pinOnStart", "startWithWindows" }));
+        Assert.That(settings.Groups[0].Rows.Select(r => r.Key), Is.EqualTo(new[] { "listenerOnStart", "holdPendingOnStart", "openOnStart", "pinOnStart", "startWithWindows" }));
     }
 
     [Test]

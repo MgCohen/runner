@@ -27,6 +27,7 @@ public sealed class ListenerModule : Module<ListenerOptions> {
         });
         services.AddSingleton<ListenerStatus>();
         services.AddSingleton<AckSignal>();
+        services.AddSingleton<ListenerGuard>();
         if (mock) {
             services.AddSingleton<MockInbox>();
             services.AddSingleton<IInboxSocket>(provider => provider.GetRequiredService<MockInbox>());
@@ -43,6 +44,20 @@ public sealed class ListenerModule : Module<ListenerOptions> {
             new SettingRow("listenerOnStart", SettingGroups.AtStart, "Listener on at start", SettingKind.Switch, "true") {
                 Description = "Off: start paused",
                 Order = 0,
+            },
+            new SettingRow("holdPendingOnStart", SettingGroups.AtStart, "Hold waiting events at start", SettingKind.Switch, "true") {
+                Description = "Events that wait at start need your OK",
+                Order = 1,
+            },
+            new SettingRow("rateLimit", SettingGroups.Inbox, "Event limit", SettingKind.Choice, "10") {
+                Description = "More events in the time window hold the listener. 0: no limit",
+                Options = ["0", "5", "10", "20", "50"],
+                Order = 1,
+            },
+            new SettingRow("rateWindowSeconds", SettingGroups.Inbox, "Time window (s)", SettingKind.Choice, "60") {
+                Description = "The time window of the event limit",
+                Options = ["30", "60", "300"],
+                Order = 2,
             },
             new SettingRow("consumer", SettingGroups.About, "Consumer", SettingKind.Info, "") {
                 Order = 0,

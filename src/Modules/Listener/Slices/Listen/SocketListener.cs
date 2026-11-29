@@ -18,12 +18,14 @@ namespace Listener.Slices.Listen;
 // state. After a lost connection it connects again with the backoff 1, 2, 5, 10, then 30 s.
 // At start: with --paused (Runner:Paused), off. Else with listenerOnStart = false, off. Else the saved switch.
 // The start rule does not change the saved switch.
+// The guards (ListenerGuard) hold a flood of events: the listener turns off for this run, and the events stay pending.
 public sealed partial class SocketListener(
     IInboxSocket inbox,
     INetworkState network,
     InboxClient client,
     HandlerSwitches switches,
     ListenerStatus status,
+    ListenerGuard guard,
     ITrafficSink traffic,
     IServiceScopeFactory scopes,
     IOptionsMonitor<ListenerOptions> options,
@@ -42,7 +44,7 @@ public sealed partial class SocketListener(
         var failures = 0;
         while (!stoppingToken.IsCancellationRequested) {
             if (!switches.Listener) {
-                await SetState(ListenerState.Paused, null);
+                await SetState(ListenerState.Paused, guard.Hold?.Message);
                 await switches.WaitForListenerAsync(stoppingToken);
                 failures = 0;
                 continue;
@@ -113,6 +115,10 @@ public sealed partial class SocketListener(
                 case "event":
                     var e = doc.RootElement.GetProperty("event").Deserialize<InboxEvent>()!;
                     traffic.Record(new TrafficEntry(time.GetUtcNow(), "in", "event", host, "/listen", "received", message.Length, null) { EventId = e.Id });
+                    if (!guard.TryPass()) {
+                        HoldListener();
+                        break;
+                    }
                     await PublishAsync(new InboxEventReceived(e), ct);
                     break;
                 default:
@@ -127,13 +133,24 @@ public sealed partial class SocketListener(
 
     // Gets the events that came while the listener was off, oldest first. The live push is at most once,
     // so this is also the safety net. A failed catch-up waits for the next connect or the next timer.
+    // The first catch-up after the start checks the start guard. Each event checks the rate guard, except in a
+    // catch-up that the user started with Run.
     public async Task CatchUpAsync(CancellationToken ct) {
         try {
+            var run = guard.BeginCatchUp();
             long after = 0;
             var count = 0;
             while (true) {
                 var page = await client.GetPendingAsync(after, ct);
+                if (after == 0 && !run && !guard.CheckStart(page.Count, page.Count >= InboxClient.PageSize)) {
+                    HoldListener();
+                    return;
+                }
                 foreach (var json in page) {
+                    if (!guard.TryPass(unlimited: run)) {
+                        HoldListener();
+                        return;
+                    }
                     await PublishAsync(new InboxEventReceived(json.Deserialize<InboxEvent>()!), ct);
                 }
                 count += page.Count;
@@ -148,6 +165,12 @@ public sealed partial class SocketListener(
         } catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested) {
             CatchUpFailed(log, e.Message);
         }
+    }
+
+    // A guard holds the events: the listener turns off for this run. The held events stay pending at the inbox.
+    void HoldListener() {
+        Held(log, guard.Hold?.Message ?? "");
+        switches.SetListener(false, save: false);
     }
 
     async Task CatchUpTimerAsync(CancellationToken ct) {
@@ -176,7 +199,7 @@ public sealed partial class SocketListener(
     async Task SetState(ListenerState state, string? reason) {
         if (status.Set(state, reason)) {
             StateChanged(log, state, reason ?? "");
-            await PublishAsync(new ListenerStateChanged(state.ToString(), reason), CancellationToken.None);
+            await PublishAsync(new ListenerStateChanged(state.ToString(), reason) { Held = guard.Hold is not null }, CancellationToken.None);
         }
     }
 
@@ -222,6 +245,9 @@ public sealed partial class SocketListener(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Listener: {State} {Reason}")]
     static partial void StateChanged(ILogger logger, ListenerState state, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Listener held: {Message}. The events wait at the inbox until you run or skip them.")]
+    static partial void Held(ILogger logger, string message);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Catch-up: {Count} events from the inbox")]
     static partial void CatchUpDone(ILogger logger, int count);

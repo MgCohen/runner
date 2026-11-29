@@ -24,6 +24,11 @@ public sealed class TrayService : IDisposable {
 
     public bool ListenerOn => listener.On;
 
+    // A guard holds the events. HoldReason gives why.
+    public bool Held => listener.Held;
+
+    public string? HoldReason => listener.Reason;
+
     public bool Mock => listener.Mock;
 
     public string Tooltip => $"Runner · {listener.Subtitle}";
