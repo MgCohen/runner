@@ -4,8 +4,10 @@ using System.Runtime.InteropServices;
 namespace App.Host;
 
 // Commands to the app that runs, for tests and scripts:
-//   App.Host.exe status          the mode, the listener state, the process ID and the data folder
-//   App.Host.exe mode mock|real  saves the mode and restarts the app in it, then shows the new status
+//   App.Host.exe status          the run mode (offline, online or mock), the listener state, the process ID and the data folder
+//   App.Host.exe mode offline|online|mock|real
+//                                offline, online: real mode with the listener off or on. mock: the fake services.
+//                                real: real mode with the saved listener switch. A change to or from mock restarts the app.
 //   App.Host.exe show            opens the widget
 //   App.Host.exe quit            stops the app
 public static partial class CommandClient {
@@ -16,8 +18,8 @@ public static partial class CommandClient {
     public static int Run(IReadOnlyList<string> args) {
         ArgumentNullException.ThrowIfNull(args);
         ParentConsole.Attach();
-        if (args[0] == "mode" && (args.Count < 2 || args[1] is not ("mock" or "real"))) {
-            Console.Error.WriteLine("Usage: App.Host.exe mode mock|real");
+        if (args[0] == "mode" && (args.Count < 2 || args[1] is not ("mock" or "real" or "online" or "offline"))) {
+            Console.Error.WriteLine("Usage: App.Host.exe mode offline|online|mock|real");
             return 2;
         }
         var command = string.Join(' ', args);
@@ -28,7 +30,8 @@ public static partial class CommandClient {
         }
         Console.WriteLine(reply);
         if (args[0] == "mode" && reply.StartsWith("restarting", StringComparison.Ordinal)) {
-            return WaitFor(s => s.StartsWith(args[1], StringComparison.Ordinal) && !s.Contains("starting", StringComparison.Ordinal), TimeSpan.FromSeconds(90));
+            string[] first = args[1] == "real" ? ["online", "offline"] : [args[1]];
+            return WaitFor(s => first.Any(f => s.StartsWith(f, StringComparison.Ordinal)) && !s.Contains("starting", StringComparison.Ordinal), TimeSpan.FromSeconds(90));
         }
         if (args[0] == "quit") {
             return WaitFor(s => s.Length == 0, TimeSpan.FromSeconds(20));

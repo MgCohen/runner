@@ -16,8 +16,9 @@ namespace Listener.Slices.Listen;
 // Keeps the /listen socket open while the listener switch is on (C1). At each hello it runs catch-up first,
 // then it takes the live events. It publishes InboxEventReceived for each event and ListenerStateChanged for each
 // state. After a lost connection it connects again with the backoff 1, 2, 5, 10, then 30 s.
-// At start: with --paused (Runner:Paused), off. Else with listenerOnStart = false, off. Else the saved switch.
-// The start rule does not change the saved switch.
+// At start: with --paused (Runner:Paused), off. Else with --online or --offline (Runner:ListenerAtStart), on or off,
+// and the switch is saved. Else with listenerOnStart = false, off. Else the saved switch.
+// Only --online and --offline change the saved switch.
 // The guards (ListenerGuard) hold a flood of events: the listener turns off for this run, and the events stay pending.
 public sealed partial class SocketListener(
     IInboxSocket inbox,
@@ -33,7 +34,11 @@ public sealed partial class SocketListener(
     TimeProvider time,
     ILogger<SocketListener> log) : BackgroundService {
     public override Task StartAsync(CancellationToken cancellationToken) {
-        if ((bool.TryParse(configuration["Runner:Paused"], out var paused) && paused) || !options.CurrentValue.ListenerOnStart) {
+        if (bool.TryParse(configuration["Runner:Paused"], out var paused) && paused) {
+            switches.SetListener(false, save: false);
+        } else if (bool.TryParse(configuration["Runner:ListenerAtStart"], out var on)) {
+            switches.SetListener(on);
+        } else if (!options.CurrentValue.ListenerOnStart) {
             switches.SetListener(false, save: false);
         }
         return base.StartAsync(cancellationToken);

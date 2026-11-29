@@ -36,9 +36,9 @@ public sealed class TestApp : IAsyncDisposable {
     public MockControls Mocks => Services.GetRequiredService<MockControls>();
 
     // Guards off: most tests send events while paused, or many events at once. The guard tests turn them on.
-    public static async Task<TestApp> StartAsync(bool paused = false, string? folder = null, bool guards = false, int rateLimit = 10, int rateWindowSeconds = 60) {
+    public static async Task<TestApp> StartAsync(bool paused = false, string? folder = null, bool guards = false, int rateLimit = 10, int rateWindowSeconds = 60, bool? listener = null) {
         var dir = folder ?? Path.Combine(Path.GetTempPath(), "runner-tests", Guid.NewGuid().ToString("N")[..8]);
-        var app = RunnerApp.Build(new StartOptions(Mock: true, Paused: paused, SelfTest: false, DataDir: dir), builder =>
+        var app = RunnerApp.Build(new StartOptions(Mock: true, Paused: paused, SelfTest: false, DataDir: dir, Listener: listener), builder =>
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> {
                 ["Modules:Listener:HoldPendingOnStart"] = guards ? "true" : "false",
                 ["Modules:Listener:RateLimit"] = guards ? rateLimit.ToString(System.Globalization.CultureInfo.InvariantCulture) : "0",

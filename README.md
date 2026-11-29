@@ -45,12 +45,22 @@ The app is not in `AppData`. A packaged app, for example the Claude desktop app,
 | Tokens | Real mode: the app runs `op read` for each reference in `runner.secrets.env` (`src/App/Host`). It needs `OP_SERVICE_ACCOUNT_TOKEN` in the user environment. |
 | `claude -p`, `op read` | The app opens a visible console window while they run, and closes it after (T3) |
 | Log | `logs\runner-YYYY-MM-DD.log` in the data folder, one file for each day. Each start adds to the file of the day. The app deletes a file after 14 days. A start error goes to `%LOCALAPPDATA%\Runner\crash.log` and to a message box. |
-| Mode | Real or mock. Change it in Settings → App → Mock mode, in the tray menu, or with the CLI. A change restarts the app. The app keeps the mode after a restart. |
+| Run mode | Offline, Online or Mock (see [Run modes](#run-modes)). Change it with the selector under the header, in Settings → App → Run mode, in the tray menu, or with the CLI. The app keeps the run mode after a restart. |
 | Data | `%LOCALAPPDATA%\Runner` (mock mode: `…\Runner\mock`): `inbox.db`, `switches.json`, `settings.json`, `logs\`, `WebView2\`. The mock self-test uses `%LOCALAPPDATA%\Runner\selftest-mock`. |
 
 The installed app is one file: `install.ps1` publishes with `PublishSingleFile`. The virus scanner examines each new DLL when a process loads it, and the source has more than 100 project DLLs. The bundle keeps each project as its own assembly inside `App.Host.exe`, so the scanner examines one file. The source, the tests and `tray.ps1` keep the projects. A one-file app has no `deps.json` that VSA module discovery can read, so the build records the module roots in `App.Host` (`ModuleList`). Then `install.ps1` copies only the files that changed and runs `App.Host.exe warmup`, so the scan occurs during the install. While the app starts, the tray shows a yellow Runner icon with the tooltip "Runner: starting". A click on it, or a second click on the shortcut, shows the start message.
 
 A shortcut start gets the PATH of Explorer, which can be older than the saved PATH. The app adds the saved machine and user PATH entries, so it finds `op` and `claude`.
+
+## Run modes
+
+| Run mode | Inbox | Notion and Claude | Data | Change |
+|---|---|---|---|---|
+| Offline | Not connected. No event comes in. | Not used | `%LOCALAPPDATA%\Runner` | Saves the listener switch off. No restart. |
+| Online | Connected to the real inbox | Real | `%LOCALAPPDATA%\Runner` | Saves the listener switch on. No restart. |
+| Mock | Fake inbox in the app | Fake | `%LOCALAPPDATA%\Runner\mock` | Restarts the app |
+
+Offline and Online are real mode: the app reads the tokens with `op read` at start. Mock mode sends nothing out of the PC. In mock mode, the header switch and the tray menu turn the fake inbox on or off, and the tray menu sends mock events.
 
 ## Guards
 
@@ -74,9 +84,11 @@ Commands go to the app that runs:
 
 ```powershell
 $runner = "$env:USERPROFILE\Apps\Runner\App.Host.exe"
-& $runner status | Out-String     # real|mock, the listener state, the process ID, the data folder
-& $runner mode mock | Out-String  # saves the mode, restarts the app in it, and shows the new status
-& $runner mode real | Out-String
+& $runner status | Out-String        # offline|online|mock, the listener state, the process ID, the data folder
+& $runner mode offline | Out-String  # real mode, listener off
+& $runner mode online | Out-String   # real mode, listener on
+& $runner mode mock | Out-String     # the fake services; restarts the app, then shows the new status
+& $runner mode real | Out-String     # real mode with the saved listener switch
 & $runner show | Out-String       # opens the widget
 & $runner quit | Out-String       # stops the app
 ```
@@ -93,7 +105,7 @@ $env:GITHUB_TOKEN = gh auth token
 
 ```powershell
 .\scripts\tray.ps1                  # real mode; the listener starts as saved
-.\scripts\tray.ps1 -Paused          # real mode; the listener starts off
+.\scripts\tray.ps1 -Paused          # real mode; the listener starts off, and the saved switch does not change
 .\scripts\tray.ps1 -Mock            # fake inbox, Notion and Claude; nothing leaves the PC
 .\scripts\tray.ps1 -Mock -SelfTest  # the mock self-test: 29 checks, screenshots, exit code
 .\scripts\tray.ps1 -SelfTest        # real mode, paused: screenshots of each page only

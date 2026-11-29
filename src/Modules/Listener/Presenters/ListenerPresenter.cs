@@ -32,13 +32,16 @@ public sealed class ListenerPresenter(IBus bus) : Presenter(bus), IPresenterEven
         "Connected" => $"Connected · {Consumer}",
         "Connecting" => "Connecting…",
         "Error" => $"Error: {Reason}",
-        _ => Held ? $"Held: {Reason}" : "Paused",
+        _ => Held ? $"Held: {Reason}" : Mock ? "Paused" : "Offline",
     };
 
     public Task LoadAsync() => Run(Load, async () => Apply(await Bus.Send(new GetListenerStateRequest())));
 
-    public Task ToggleAsync() => Run(Load, async () => {
-        On = (await Bus.Send(new SetListenerRequest(!On))).On;
+    public Task ToggleAsync() => SetAsync(!On);
+
+    // Saves the listener switch: on or off.
+    public Task SetAsync(bool on) => Run(Load, async () => {
+        On = (await Bus.Send(new SetListenerRequest(on))).On;
     });
 
     // Runs each held event, with no rate guard, and turns the listener on.

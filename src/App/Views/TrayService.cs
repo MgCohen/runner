@@ -9,9 +9,11 @@ namespace App.Views;
 public sealed class TrayService : IDisposable {
     readonly IServiceScope scope;
     readonly ListenerPresenter listener;
+    readonly IAppMode mode;
 
-    public TrayService(IServiceScopeFactory scopes) {
+    public TrayService(IServiceScopeFactory scopes, IAppMode mode) {
         ArgumentNullException.ThrowIfNull(scopes);
+        this.mode = mode;
         scope = scopes.CreateScope();
         listener = scope.ServiceProvider.GetRequiredService<ListenerPresenter>();
         listener.Changed += OnChanged;
@@ -30,6 +32,11 @@ public sealed class TrayService : IDisposable {
     public string? HoldReason => listener.Reason;
 
     public bool Mock => listener.Mock;
+
+    // Offline, Online or Mock (RunModes).
+    public string RunMode => RunModes.Of(mode.Mock, listener.On);
+
+    public Task SelectAsync(string runMode) => RunModes.SelectAsync(runMode, mode, listener);
 
     public string Tooltip => $"Runner · {listener.Subtitle}";
 

@@ -1,6 +1,7 @@
 @inherits PresenterComponent<Settings.Presenters.SettingsPresenter>
 @inject NavigationManager Nav
 @inject IAppMode Mode
+@inject Listener.Presenters.ListenerPresenter Listener
 
 @* Settings (C5): a form from the schema of the modules. A change applies at once. *@
 <div class="back" data-test="back" @onclick="Back"><Icon Name="chevron-left" />Back</div>
@@ -11,10 +12,10 @@
 <div class="grp">
     <div class="set" data-test="setting-mode">
         <div class="grow">
-            <div>Mock mode</div>
-            <div class="small muted">Fake inbox, Notion and Claude, with separate data. A change restarts the app.</div>
+            <div>Run mode</div>
+            <div class="small muted">Offline: no inbox. Online: real inbox, Notion and Claude. Mock: all fake, with separate data. A change to or from Mock restarts the app.</div>
         </div>
-        <Switch On="Mode.Mock" Test="switch-mode" OnToggle="() => Mode.Switch(!Mode.Mock)" />
+        <Segmented Options="RunModes.All" Value="@RunModes.Of(Mode.Mock, Listener.On)" Test="mode" OnSelect="m => RunModes.SelectAsync(m, Mode, Listener)" />
     </div>
 </div>
 @foreach (var group in Presenter.Groups) {
