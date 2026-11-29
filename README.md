@@ -52,6 +52,22 @@ The installed app is one file: `install.ps1` publishes with `PublishSingleFile`.
 
 A shortcut start gets the PATH of Explorer, which can be older than the saved PATH. The app adds the saved machine and user PATH entries, so it finds `op` and `claude`.
 
+## Guards
+
+Two guards stop a flood of events, for example a backlog after a long time off. A guard holds the events: the listener turns off for this run, the tray shows a Windows notice, and the widget shows a banner. The held events stay pending at the inbox, so no event is lost.
+
+| Guard | When it holds | Setting |
+|---|---|---|
+| Start guard | The first catch-up after the app starts finds events that wait | At start → Hold waiting events at start (default on) |
+| Rate guard | More than the limit of events in the time window, live or from a catch-up | Inbox → Event limit (default 10, 0 = no limit) and Time window (default 60 s) |
+
+On the banner, select one action:
+
+- **Run them**: the next catch-up runs each held event, with no rate limit.
+- **Skip them**: the runner acks each waiting event with no handler.
+
+The listener switch does not end a start hold. It only starts the rate guard again from zero. While the listener is off, the handler lanes and the acks also wait.
+
 ## CLI
 
 Commands go to the app that runs:

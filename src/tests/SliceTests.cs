@@ -50,6 +50,7 @@ public abstract class SliceTest : VsaUnitTest {
         services.AddSingleton<HandlingStore>();
         services.AddSingleton<HandlerSwitches>();
         services.AddSingleton<ListenerStatus>();
+        services.AddSingleton<ListenerGuard>();
         services.AddSingleton<MockInbox>();
         services.AddSingleton<MockControls>();
         services.AddSingleton<TrafficLog>();

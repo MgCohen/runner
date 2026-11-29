@@ -4,6 +4,7 @@ using Handling.Domain;
 using Handling.Infrastructure;
 using Listener.Infrastructure;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MockHandlers.Infrastructure;
 using VSA.Presenters;
@@ -34,18 +35,24 @@ public sealed class TestApp : IAsyncDisposable {
 
     public MockControls Mocks => Services.GetRequiredService<MockControls>();
 
-    public static async Task<TestApp> StartAsync(bool paused = false, string? folder = null) {
+    // Guards off: most tests send events while paused, or many events at once. The guard tests turn them on.
+    public static async Task<TestApp> StartAsync(bool paused = false, string? folder = null, bool guards = false, int rateLimit = 10, int rateWindowSeconds = 60) {
         var dir = folder ?? Path.Combine(Path.GetTempPath(), "runner-tests", Guid.NewGuid().ToString("N")[..8]);
-        var app = RunnerApp.Build(new StartOptions(Mock: true, Paused: paused, SelfTest: false, DataDir: dir));
+        var app = RunnerApp.Build(new StartOptions(Mock: true, Paused: paused, SelfTest: false, DataDir: dir), builder =>
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> {
+                ["Modules:Listener:HoldPendingOnStart"] = guards ? "true" : "false",
+                ["Modules:Listener:RateLimit"] = guards ? rateLimit.ToString(System.Globalization.CultureInfo.InvariantCulture) : "0",
+                ["Modules:Listener:RateWindowSeconds"] = rateWindowSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            }));
         await app.StartAsync();
         return new TestApp(app, dir, folder is null);
     }
 
     // Stops the app and starts a new one on the same data folder, as a restart of the PC app.
-    public async Task<TestApp> RestartAsync(bool paused = false) {
+    public async Task<TestApp> RestartAsync(bool paused = false, bool guards = false) {
         await App.StopAsync();
         await App.DisposeAsync();
-        return await StartAsync(paused, Folder);
+        return await StartAsync(paused, Folder, guards);
     }
 
     // Sends an event to the mock inbox. Source "mock" with a type selects a mock handler (MockHandlers).

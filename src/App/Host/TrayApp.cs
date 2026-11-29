@@ -23,6 +23,7 @@ public sealed class TrayApp : ApplicationContext {
     readonly Dictionary<string, Icon> icons;
     readonly ToolStripMenuItem listenerItem;
     bool exiting;
+    bool held;
 
     public TrayApp(WebApplication app, StartOptions start, bool openOnStart, bool pinOnStart) {
         ArgumentNullException.ThrowIfNull(app);
@@ -48,6 +49,7 @@ public sealed class TrayApp : ApplicationContext {
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Safe(ExitAsync));
         icon = new NotifyIcon { Icon = icons["Paused"], Text = "Runner", ContextMenuStrip = menu, Visible = true };
+        icon.BalloonTipClicked += (_, _) => Form.ShowWidget();
         icon.MouseClick += (_, e) => {
             if (e.Button == MouseButtons.Left) {
                 ToggleWidget();
@@ -141,6 +143,11 @@ public sealed class TrayApp : ApplicationContext {
         var text = tray.Tooltip;
         icon.Text = text.Length > 63 ? text[..63] : text;
         listenerItem.Text = tray.ListenerOn ? "Listener off" : "Listener on";
+        // A new guard hold: a Windows notice. A click on it opens the widget, where the user runs or skips the events.
+        if (tray.Held && !held) {
+            icon.ShowBalloonTip(10_000, "Runner: events held", $"{tray.HoldReason}. Open the runner to run or skip them.", ToolTipIcon.Warning);
+        }
+        held = tray.Held;
     }
 
     void Ui(Action action) {

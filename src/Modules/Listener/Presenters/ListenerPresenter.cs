@@ -1,5 +1,6 @@
 using Listener.Slices.GetListenerState;
 using Listener.Slices.Listen;
+using Listener.Slices.ResolveHold;
 using Listener.Slices.SendMockEvent;
 using Listener.Slices.SetListener;
 using Listener.Slices.SetMockNetwork;
@@ -18,6 +19,9 @@ public sealed class ListenerPresenter(IBus bus) : Presenter(bus), IPresenterEven
 
     public string? Reason { get; private set; }
 
+    // A guard holds the events (ListenerGuard). Reason gives why. The user runs or skips them.
+    public bool Held { get; private set; }
+
     public string Consumer { get; private set; } = "";
 
     public bool Mock { get; private set; }
@@ -28,7 +32,7 @@ public sealed class ListenerPresenter(IBus bus) : Presenter(bus), IPresenterEven
         "Connected" => $"Connected · {Consumer}",
         "Connecting" => "Connecting…",
         "Error" => $"Error: {Reason}",
-        _ => "Paused",
+        _ => Held ? $"Held: {Reason}" : "Paused",
     };
 
     public Task LoadAsync() => Run(Load, async () => Apply(await Bus.Send(new GetListenerStateRequest())));
@@ -36,6 +40,12 @@ public sealed class ListenerPresenter(IBus bus) : Presenter(bus), IPresenterEven
     public Task ToggleAsync() => Run(Load, async () => {
         On = (await Bus.Send(new SetListenerRequest(!On))).On;
     });
+
+    // Runs each held event, with no rate guard, and turns the listener on.
+    public Task RunHeldAsync() => Run(Load, async () => Resolve(await Bus.Send(new ResolveHoldRequest(true))));
+
+    // Acks each waiting event with no handler, and turns the listener on.
+    public Task SkipHeldAsync() => Run(Load, async () => Resolve(await Bus.Send(new ResolveHoldRequest(false))));
 
     public Task SendMockAsync(string kind) => Run(Load, () => Bus.Send(new SendMockEventRequest(kind)));
 
@@ -53,14 +63,21 @@ public sealed class ListenerPresenter(IBus bus) : Presenter(bus), IPresenterEven
         ArgumentNullException.ThrowIfNull(integrationEvent);
         State = integrationEvent.State;
         Reason = integrationEvent.Reason;
+        Held = integrationEvent.Held;
         On = State != "Paused";
         return Task.CompletedTask;
+    }
+
+    void Resolve(ResolveHoldResponse response) {
+        On = response.On;
+        Held = false;
     }
 
     void Apply(GetListenerStateResponse state) {
         On = state.On;
         State = state.State;
         Reason = state.Reason;
+        Held = state.Held;
         Consumer = state.Consumer;
         Mock = state.Mock;
         Loaded = true;

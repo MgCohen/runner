@@ -17,6 +17,14 @@ public sealed class ListenerOptions {
 
     public TimeSpan CatchUpInterval { get; set; } = TimeSpan.FromMinutes(30);
 
+    // On: if events wait at the inbox when the app starts, the listener holds them until the user runs or skips them.
+    public bool HoldPendingOnStart { get; set; } = true;
+
+    // The most events that may run in RateWindowSeconds. One more event holds the listener. 0: no limit.
+    public int RateLimit { get; set; } = 10;
+
+    public int RateWindowSeconds { get; set; } = 60;
+
     public TimeSpan KeepAliveInterval { get; set; } = TimeSpan.FromSeconds(30);
 
     public TimeSpan KeepAliveTimeout { get; set; } = TimeSpan.FromSeconds(30);
