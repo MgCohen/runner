@@ -19,6 +19,7 @@ public static class RunnerApp {
             ["Runner:Mock"] = start.Mock ? "true" : "false",
             ["Runner:Paused"] = start.Paused ? "true" : "false",
             ["Runner:DataDir"] = dataDir,
+            ["Runner:ListenerAtStart"] = start.Listener is { } on ? (on ? "true" : "false") : null,
         });
         if (start.Mock && start.SelfTest) {
             // The checks of the mock self-test send events while paused, and 120 events at once (A1, A25).

@@ -4,7 +4,8 @@ using App.Views;
 namespace App.Host;
 
 // The tray icon and the widget (C6). The icon shows the listener state: green (connected), amber (connecting),
-// gray (paused), red (error), yellow while the app starts. Left click: open or hide the widget. Right click: the tray menu.
+// gray (paused), red (error), yellow while the app starts. Left click: open or hide the widget. Right click: the tray menu,
+// with the run mode (Offline, Online, Mock: RunModes). Mock mode also has the listener switch of the fake inbox.
 // Exit: stop the app (the hosted services cancel the running handlers), then close the window and the icon.
 public sealed class TrayApp : ApplicationContext {
     // Yellow: the app starts (StartNotice). The other colors are the listener states.
@@ -22,6 +23,7 @@ public sealed class TrayApp : ApplicationContext {
     readonly NotifyIcon icon;
     readonly Dictionary<string, Icon> icons;
     readonly ToolStripMenuItem listenerItem;
+    readonly ToolStripMenuItem[] modeItems;
     bool exiting;
     bool held;
 
@@ -34,17 +36,16 @@ public sealed class TrayApp : ApplicationContext {
         app.Services.GetRequiredService<WidgetWindow>().Form = Form;
         icons = Colors.ToDictionary(c => c.Key, c => Dot(c.Value));
         listenerItem = new ToolStripMenuItem("Listener on/off", null, (_, _) => Safe(tray.ToggleListenerAsync));
+        modeItems = [.. RunModes.All.Select(m => new ToolStripMenuItem(m, null, (_, _) => Safe(() => tray.SelectAsync(m))) { Name = m })];
         var menu = new ContextMenuStrip();
         menu.Items.Add("Show", null, (_, _) => Form.ShowWidget());
-        menu.Items.Add(listenerItem);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.AddRange(modeItems);
         if (start.Mock) {
             menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(listenerItem);
             menu.Items.Add("Send mock task event", null, (_, _) => Safe(() => tray.SendMockAsync("task")));
             menu.Items.Add("Send mock GitHub event", null, (_, _) => Safe(() => tray.SendMockAsync("github")));
-        }
-        var mode = app.Services.GetRequiredService<AppMode>();
-        if (!start.SelfTest) {
-            menu.Items.Add(mode.Mock ? "Switch to real mode" : "Switch to mock mode", null, (_, _) => mode.Switch(!mode.Mock));
         }
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Safe(ExitAsync));
@@ -73,6 +74,12 @@ public sealed class TrayApp : ApplicationContext {
     public int ExitCode { get; set; }
 
     public void ShowWidget() => Ui(Form.ShowWidget);
+
+    // Offline, Online or Mock, for the CLI status.
+    public string RunMode => tray.RunMode;
+
+    // The CLI command "mode offline|online|mock".
+    public Task SelectRunModeAsync(string runMode) => tray.SelectAsync(runMode);
 
     readonly List<string> history = ["Paused"];
 
@@ -143,6 +150,9 @@ public sealed class TrayApp : ApplicationContext {
         var text = tray.Tooltip;
         icon.Text = text.Length > 63 ? text[..63] : text;
         listenerItem.Text = tray.ListenerOn ? "Listener off" : "Listener on";
+        foreach (var item in modeItems) {
+            item.Checked = item.Name == tray.RunMode;
+        }
         // A new guard hold: a Windows notice. A click on it opens the widget, where the user runs or skips the events.
         if (tray.Held && !held) {
             icon.ShowBalloonTip(10_000, "Runner: events held", $"{tray.HoldReason}. Open the runner to run or skip them.", ToolTipIcon.Warning);

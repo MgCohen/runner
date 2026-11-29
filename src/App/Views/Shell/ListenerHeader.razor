@@ -1,10 +1,13 @@
 @inherits PresenterComponent<Listener.Presenters.ListenerPresenter>
 @inject IWidgetWindow Window
+@inject IAppMode Mode
 
-@* Left to right: listener switch, title, subtitle, pin, settings, hide. A drag of the header moves the window;
-   the switch and the buttons do not start a drag. *@
+@* Left to right: listener switch (mock mode only: the fake inbox), title, subtitle, pin, settings, hide. A drag of the
+   header moves the window; the switch and the buttons do not start a drag. Below: the run mode (RunModes). *@
 <header class="hd" @onmousedown="Drag" data-test="header">
-    <Switch On="Presenter.On" OnToggle="() => Presenter.ToggleAsync()" Title="Listener on or off" Test="listener-switch" />
+    @if (Mode.Mock) {
+        <Switch On="Presenter.On" OnToggle="() => Presenter.ToggleAsync()" Title="Fake inbox on or off" Test="listener-switch" />
+    }
     <div class="hd-title">
         <div class="title">Runner</div>
         <div class="subtitle ell" data-test="subtitle">@Presenter.Subtitle</div>
@@ -13,6 +16,9 @@
     <IconButton Icon="settings" Label="Settings" On="SettingsOpen" OnClick="OnSettings" Test="settings" />
     <IconButton Icon="x" Label="Hide" OnClick="() => Window.Hide()" Test="hide" />
 </header>
+<div class="modes" data-test="run-mode">
+    <Segmented Options="RunModes.All" Value="@RunModes.Of(Mode.Mock, Presenter.On)" Test="run-mode" OnSelect="m => RunModes.SelectAsync(m, Mode, Presenter)" />
+</div>
 @if (Presenter.Held) {
     @* A guard holds the events (ListenerGuard): the user runs or skips them. *@
     <div class="hold" data-test="hold">

@@ -7,11 +7,14 @@ namespace App.Host;
 public sealed class AppMode(bool mock) : IAppMode {
     public bool Mock => mock;
 
-    public Action<bool>? Restart { get; set; }
+    // The new mode, and for real mode the listener switch to save (null: keep the saved switch).
+    public Action<bool, bool?>? Restart { get; set; }
 
-    public void Switch(bool mock) {
+    public void Switch(bool mock) => Switch(mock, null);
+
+    public void Switch(bool mock, bool? listener) {
         if (mock != Mock) {
-            Restart?.Invoke(mock);
+            Restart?.Invoke(mock, mock ? null : listener);
         }
     }
 }

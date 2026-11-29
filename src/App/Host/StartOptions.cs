@@ -1,8 +1,9 @@
 namespace App.Host;
 
-// The command line of the app: --mock, --real, --paused, --selftest, --restart, --data <folder>.
-// With no --mock or --real, the app uses the saved mode (ModeFile): the mode that the Settings page or the CLI set last.
-public sealed record StartOptions(bool Mock, bool Paused, bool SelfTest, string? DataDir, bool Restart = false) {
+// The command line of the app: --mock, --real, --online, --offline, --paused, --selftest, --restart, --data <folder>.
+// With no --mock, --real, --online or --offline, the app uses the saved mode (ModeFile): the mode that the selector or the CLI set last.
+// --online and --offline are real mode, and they save the listener switch on or off (Listener). --paused does not save it.
+public sealed record StartOptions(bool Mock, bool Paused, bool SelfTest, string? DataDir, bool Restart = false, bool? Listener = null) {
     public static StartOptions Parse(IReadOnlyList<string> args, Func<bool>? savedMock = null) {
         ArgumentNullException.ThrowIfNull(args);
         string? data = null;
@@ -13,8 +14,9 @@ public sealed record StartOptions(bool Mock, bool Paused, bool SelfTest, string?
         }
         // The self-test starts paused (A1).
         var selfTest = args.Contains("--selftest");
-        var mock = args.Contains("--mock") || (!args.Contains("--real") && (savedMock ?? ModeFile.ReadMock)());
-        return new StartOptions(mock, args.Contains("--paused") || selfTest, selfTest, data, args.Contains("--restart"));
+        bool? listener = args.Contains("--online") ? true : args.Contains("--offline") ? false : null;
+        var mock = args.Contains("--mock") || (listener is null && !args.Contains("--real") && (savedMock ?? ModeFile.ReadMock)());
+        return new StartOptions(mock, args.Contains("--paused") || selfTest, selfTest, data, args.Contains("--restart"), mock ? null : listener);
     }
 
     // %LOCALAPPDATA%\Runner, or %LOCALAPPDATA%\Runner\mock in mock mode. The mock self-test has its own folder,

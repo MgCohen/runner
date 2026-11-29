@@ -6,7 +6,8 @@ namespace App.Host;
 // (spec 4.5). Start order: commands to a running app (CommandClient), the instance check, the tokens (real mode),
 // build the app with AddVsa and the BlazorWebView services, start Kestrel on 127.0.0.1 port 0, then open the form
 // with BlazorWebView.Services = app.Services. One DI container for the modules and the views.
-// A mode switch saves the mode, stops the app, and starts App.Host.exe again with --restart.
+// A mode switch saves the mode, stops the app, and starts App.Host.exe again with --restart (and --online or --offline
+// for a switch from mock mode to a real run mode).
 public static class Program {
     [STAThread]
     public static int Main(string[] args) {
@@ -40,6 +41,7 @@ public static class Program {
         TrayApp? tray = null;
         AppMode? mode = null;
         bool? restartIn = null;
+        bool? restartListener = null;
         StartNotice? notice = null;
         var instance = SingleInstance.TryStart(start.SelfTest, start.Restart, OnShow, Command);
         if (instance is null) {
@@ -72,8 +74,9 @@ public static class Program {
         notice = null;
         mode = app.Services.GetRequiredService<AppMode>();
         if (!start.SelfTest) {
-            mode.Restart = mock => {
+            mode.Restart = (mock, listener) => {
                 restartIn ??= mock;
+                restartListener ??= listener;
                 ModeFile.Write(mock);
                 app.Logger.LogInformation("Mode switch: the app restarts in {Mode} mode.", mock ? "mock" : "real");
                 Exit();
@@ -93,6 +96,9 @@ public static class Program {
         if (restartIn is not null && Environment.ProcessPath is { } path) {
             var again = new ProcessStartInfo(path) { UseShellExecute = false };
             again.ArgumentList.Add("--restart");
+            if (restartListener is { } on) {
+                again.ArgumentList.Add(on ? "--online" : "--offline");
+            }
             using var _ = Process.Start(again);
         }
         return code;
@@ -116,15 +122,20 @@ public static class Program {
                 case "show":
                     tray?.ShowWidget();
                     return "ok";
-                case "mode" when parts.Length > 1 && parts[1] is "mock" or "real":
+                case "mode" when parts.Length > 1 && parts[1] is "mock" or "real" or "online" or "offline":
                     var mock = parts[1] == "mock";
                     if (mode is null || tray is null) {
                         return $"error: the app is still starting. {Status()}";
                     }
+                    // real: real mode with the saved listener switch. online, offline: real mode with the listener on or off.
+                    if (parts[1] != "real" && !mock && !mode.Mock) {
+                        tray.SelectRunModeAsync(parts[1]).GetAwaiter().GetResult();
+                        return Status();
+                    }
                     if (mock == mode.Mock) {
                         return Status();
                     }
-                    mode.Switch(mock);
+                    mode.Switch(mock, parts[1] switch { "online" => true, "offline" => false, _ => null });
                     return $"restarting in {parts[1]} mode";
                 case "quit":
                     Exit();
@@ -134,12 +145,11 @@ public static class Program {
             }
         }
 
+        // The first word is the run mode: offline, online or mock. While the app starts: real or mock.
         string Status() => tray is null
-            ? $"{Name(start.Mock)} | starting"
-            : $"{Name(start.Mock)} | {tray.IconState} | pid {Environment.ProcessId} | data {start.DataFolder}";
+            ? $"{(start.Mock ? "mock" : "real")} | starting"
+            : $"{tray.RunMode.ToLowerInvariant()} | {tray.IconState} | pid {Environment.ProcessId} | data {start.DataFolder}";
     }
-
-    static string Name(bool mock) => mock ? "mock" : "real";
 
     static bool Flag(IConfiguration config, string key, bool fallback) => bool.TryParse(config[key], out var value) ? value : fallback;
 }
